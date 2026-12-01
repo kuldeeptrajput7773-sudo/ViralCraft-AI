@@ -9,107 +9,157 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Java setup
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Gradle setup
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Android SDK setup
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Create Android project
+      - name: Setup Android SDK
         run: |
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android SDK Manager not found"
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses || true
+
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Create Android Project
+        run: |
+          mkdir -p app/src/main/assets
           mkdir -p app/src/main/java/com/viralcraft/ai
 
-          echo "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
-          rootProject.name = 'ViralCraftAI'
-          include ':app'" > settings.gradle
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "ViralCraftAI"
+          include(":app")
+          EOF
 
-          echo "plugins {
-            id 'com.android.application' version '8.7.3' apply false
-          }" > build.gradle
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
 
-          echo "plugins { id 'com.android.application' }
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
           android {
-            namespace 'com.viralcraft.ai'
-            compileSdk 35
-            defaultConfig {
-              applicationId 'com.viralcraft.ai'
-              minSdk 23
-              targetSdk 35
-              versionCode 1
-              versionName '1.0'
-            }
-          }" > app/build.gradle
+              namespace 'com.viralcraft.ai'
+              compileSdk 35
 
-          mkdir -p app/src/main/assets
+              defaultConfig {
+                  applicationId 'com.viralcraft.ai'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="ViralCraft AI">
-              <activity android:name=".MainActivity" android:exported="true">
-                <intent-filter>
-                  <action android:name="android.intent.action.MAIN"/>
-                  <category android:name="android.intent.category.LAUNCHER"/>
-                </intent-filter>
-              </activity>
-            </application>
+              <application
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:label="ViralCraft AI">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
           </manifest>
           EOF
 
           cat > app/src/main/java/com/viralcraft/ai/MainActivity.java <<'EOF'
           package com.viralcraft.ai;
+
           import android.app.Activity;
           import android.os.Bundle;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
 
           public class MainActivity extends Activity {
-            @Override public void onCreate(Bundle b) {
-              super.onCreate(b);
-              WebView w = new WebView(this);
-              w.getSettings().setJavaScriptEnabled(true);
-              w.setWebViewClient(new WebViewClient());
-              setContentView(w);
-              w.loadUrl("file:///android_asset/index.html");
-            }
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebView web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.setWebViewClient(new WebViewClient());
+                  setContentView(web);
+                  web.loadUrl("file:///android_asset/index.html");
+              }
           }
           EOF
 
           cat > app/src/main/assets/index.html <<'EOF'
           <!DOCTYPE html>
-          <html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+          <html>
+          <head>
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>ViralCraft AI</title>
           <style>
           body{background:#10131d;color:white;font-family:Arial;padding:20px}
-          h1{color:#70e1ff}textarea,button{width:100%;padding:14px;margin:10px 0;border-radius:10px}
-          textarea{background:#20283a;color:white}button{background:#48c9e8;border:0;font-weight:bold}
-          </style></head><body>
+          h1{color:#70e1ff}
+          textarea,button{width:100%;padding:14px;margin:10px 0;border-radius:10px}
+          textarea{background:#20283a;color:white}
+          button{background:#48c9e8;border:0;font-weight:bold}
+          </style>
+          </head>
+          <body>
           <h1>🚀 ViralCraft AI</h1>
-          <p>Android app prototype</p>
+          <p>Your cartoon story creator</p>
           <textarea id="idea">Create a fun 3D cartoon animal story</textarea>
-          <button onclick="document.getElementById('result').innerText='Your storyboard idea: '+document.getElementById('idea').value">Create Storyboard</button>
+          <button onclick="document.getElementById('result').innerText='Story idea: '+document.getElementById('idea').value">
+          Create Storyboard
+          </button>
           <p id="result">Welcome to ViralCraft AI!</p>
-          </body></html>
+          </body>
+          </html>
           EOF
 
       - name: Build APK
         run: gradle --no-daemon assembleDebug
 
-      - name: Save APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ViralCraft-AI-APK
