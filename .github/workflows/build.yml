@@ -10,9 +10,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,21 +26,12 @@ jobs:
           gradle-version: "8.9"
 
       - name: Setup Android SDK
-        run: |
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+        uses: android-actions/setup-android@v3
 
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Android SDK Manager not found"
-            exit 1
-          fi
-
-          yes | "$SDKMANAGER" --licenses || true
-
-          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Create Android Project
+      - name: Create Android project
         run: |
           mkdir -p app/src/main/assets
           mkdir -p app/src/main/java/com/viralcraft/ai
@@ -57,7 +45,6 @@ jobs:
               }
           }
           dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
               repositories {
                   google()
                   mavenCentral()
@@ -86,8 +73,8 @@ jobs:
                   applicationId 'com.viralcraft.ai'
                   minSdk 23
                   targetSdk 35
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 2
+                  versionName '2.0'
               }
           }
           EOF
@@ -116,14 +103,23 @@ jobs:
           import android.os.Bundle;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
 
           public class MainActivity extends Activity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+
                   WebView web = new WebView(this);
-                  web.getSettings().setJavaScriptEnabled(true);
+                  WebSettings settings = web.getSettings();
+
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+
                   web.setWebViewClient(new WebViewClient());
+                  web.setWebChromeClient(new WebChromeClient());
+
                   setContentView(web);
                   web.loadUrl("file:///android_asset/index.html");
               }
@@ -132,26 +128,173 @@ jobs:
 
           cat > app/src/main/assets/index.html <<'EOF'
           <!DOCTYPE html>
-          <html>
+          <html lang="en">
           <head>
-          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
           <title>ViralCraft AI</title>
           <style>
-          body{background:#10131d;color:white;font-family:Arial;padding:20px}
+          *{box-sizing:border-box}
+          body{margin:0;padding:17px;background:#10131d;color:white;font-family:Arial}
           h1{color:#70e1ff}
-          textarea,button{width:100%;padding:14px;margin:10px 0;border-radius:10px}
-          textarea{background:#20283a;color:white}
-          button{background:#48c9e8;border:0;font-weight:bold}
+          .card{background:#1b2130;padding:16px;border-radius:14px;margin:14px 0}
+          textarea,select{width:100%;padding:13px;margin:8px 0 14px;border-radius:9px;background:#111827;color:white;border:1px solid #44516a;font-size:15px}
+          textarea{min-height:100px}
+          button{width:100%;padding:14px;border:0;border-radius:10px;background:#48c9e8;color:#07131b;font-size:16px;font-weight:bold;margin:7px 0}
+          .secondary{background:#34435a;color:white}
+          .scene{background:#111827;padding:12px;border-radius:9px;margin:8px 0;line-height:1.5}
+          .preview{aspect-ratio:9/16;max-height:400px;position:relative;overflow:hidden;border-radius:12px;background:linear-gradient(#78d5f5 0 58%,#27914c 58%)}
+          .sun{position:absolute;right:12%;top:10%;font-size:38px}
+          .pitch{position:absolute;bottom:12%;left:28%;width:44%;height:30%;background:#d7c28b;border:3px solid white}
+          .person{position:absolute;font-size:38px;animation:bob 1.4s infinite}
+          .p1{bottom:35%;left:35%}.p2{bottom:36%;left:5%}.p3{bottom:36%;right:5%}
+          .p4{bottom:12%;left:5%}.p5{bottom:12%;right:5%}.p6{bottom:12%;left:44%}
+          @keyframes bob{50%{transform:translateY(-9px)}}
+          .note{font-size:12px;color:#aab7ca;line-height:1.5}
           </style>
           </head>
           <body>
           <h1>🚀 ViralCraft AI</h1>
-          <p>Your cartoon story creator</p>
-          <textarea id="idea">Create a fun 3D cartoon animal story</textarea>
-          <button onclick="document.getElementById('result').innerText='Story idea: '+document.getElementById('idea').value">
-          Create Storyboard
-          </button>
-          <p id="result">Welcome to ViralCraft AI!</p>
+          <p class="note">Your cartoon story planning studio</p>
+
+          <div class="card">
+          <h3>🎬 Create your video</h3>
+          <label>Video idea</label>
+          <textarea id="idea">Six friends play cricket and celebrate together.</textarea>
+
+          <label>Animation style</label>
+          <select id="style">
+          <option>Professional 3D Cartoon</option>
+          <option>Kids Cartoon</option>
+          <option>3D Animal Animation</option>
+          <option>Storytelling Animation</option>
+          <option>Anime</option>
+          <option>Educational Animation</option>
+          </select>
+
+          <label>Video format</label>
+          <select id="format">
+          <option value="9/16">9:16 Vertical</option>
+          <option value="1/1">1:1 Square</option>
+          <option value="16/9">16:9 Landscape</option>
+          <option value="4/5">4:5 Portrait</option>
+          </select>
+
+          <label>Resolution target</label>
+          <select id="resolution">
+          <option>720p</option>
+          <option selected>1080p</option>
+          <option>4K target</option>
+          </select>
+
+          <button id="generate">✨ Generate Storyboard</button>
+          </div>
+
+          <div class="card">
+          <h3>Animated sample preview</h3>
+          <div class="preview" id="preview">
+          <div class="sun">☀️</div>
+          <div class="pitch"></div>
+          <div class="person p1">🏏</div>
+          <div class="person p2">🧒🏻</div>
+          <div class="person p3">🧤</div>
+          <div class="person p4">👧🏻</div>
+          <div class="person p5">🧒🏽</div>
+          <div class="person p6">👧🏼</div>
+          </div>
+          <p class="note">CSS animation demo, not an exported AI video.</p>
+          </div>
+
+          <div class="card">
+          <h3>📖 Your storyboard</h3>
+          <div id="result">
+          <div class="scene">Your generated scenes will appear here.</div>
+          </div>
+          <button class="secondary" id="copy">📋 Copy Video Plan</button>
+          <p id="status" class="note"></p>
+          </div>
+
+          <div class="card">
+          <h3>👥 Character consistency</h3>
+          <div class="scene">🔵 Blue — Main character</div>
+          <div class="scene">🔴 Red — Supporting character</div>
+          <div class="scene">🟡 Yellow — Supporting character</div>
+          <div class="scene">🩷 Pink — Supporting character</div>
+          <div class="scene">🟢 Green — Supporting character</div>
+          <div class="scene">🟣 Purple — Supporting character</div>
+          </div>
+
+          <p class="note">Current version creates a storyboard and animated sample. Real AI video generation and video export are not yet integrated.</p>
+
+          <script>
+          (function(){
+            var plan = "";
+
+            var generate = document.getElementById("generate");
+            var copy = document.getElementById("copy");
+
+            generate.addEventListener("click", function(){
+              var idea = document.getElementById("idea").value.trim();
+              var style = document.getElementById("style").value;
+              var format = document.getElementById("format").value;
+              var resolution = document.getElementById("resolution").value;
+
+              if(!idea){
+                document.getElementById("status").textContent = "Please enter a video idea.";
+                return;
+              }
+
+              var scenes = [
+                "Scene 1 — Introduce the characters and setting.",
+                "Scene 2 — The story begins and characters interact.",
+                "Scene 3 — Show an exciting moment in the story.",
+                "Scene 4 — Finish with a happy ending."
+              ];
+
+              document.getElementById("result").innerHTML = "";
+
+              scenes.forEach(function(scene){
+                var item = document.createElement("div");
+                item.className = "scene";
+                item.textContent = scene;
+                document.getElementById("result").appendChild(item);
+              });
+
+              document.getElementById("preview").style.aspectRatio = format;
+
+              plan = "VIRALCRAFT AI VIDEO PLAN\n" +
+                "Idea: " + idea + "\n" +
+                "Style: " + style + "\n" +
+                "Format: " + format + "\n" +
+                "Resolution target: " + resolution + "\n\n" +
+                "Character consistency: Keep all character appearances and outfits consistent.\n\n" +
+                scenes.join("\n");
+
+              document.getElementById("status").textContent = "Storyboard generated successfully!";
+            });
+
+            copy.addEventListener("click", function(){
+              if(!plan){
+                document.getElementById("status").textContent = "Generate a storyboard first.";
+                return;
+              }
+
+              var area = document.createElement("textarea");
+              area.value = plan;
+              document.body.appendChild(area);
+              area.select();
+
+              try{
+                document.execCommand("copy");
+                document.getElementById("status").textContent = "Video plan copied!";
+              }catch(e){
+                document.getElementById("status").textContent = "Copy failed. Try again.";
+              }
+
+              document.body.removeChild(area);
+            });
+          })();
+          </script>
           </body>
           </html>
           EOF
@@ -162,6 +305,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ViralCraft-AI-APK
+          name: ViralCraft-AI-APK-v2
           path: app/build/outputs/apk/debug/app-debug.apk
           
